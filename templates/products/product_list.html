@@ -1,332 +1,447 @@
 {% extends 'base.html' %}
-{% block content %}
-<h1>Товары</h1>
+{% load static %}
 
-<form method="get" class="searchbar" autocomplete="off">
-  <!-- обернули инпут в контейнер с меню категорий -->
-  <div class="cat-drop" style="flex:1">
-    {{ form.q }}
-    <datalist id="product_suggestions"></datalist>
-    <!-- выпадающее меню категорий -->
-    <div id="catMenu" class="cat-drop__menu">
-      <button type="button" class="cat-drop__item" data-value="">Все категории</button>
-      {% for c in categories %}
-        <button type="button" class="cat-drop__item" data-value="{{ c.name }}">{{ c.name }}</button>
-      {% endfor %}
-    </div>
-  </div>
+{% block title %}Товары{% endblock %}
 
-  <button class="btn btn-primary" type="submit">Искать</button>
-  <a class="btn" href=".">Сброс</a>
-</form>
-
-<div class="card">
-  <table>
-    <thead>
-      <tr>
-        <th>Фото</th>
-        <th>SKU</th>
-        <th>Наименование</th>
-        <th>Категория</th>
-        <th>Цена</th>
-        <th>Ост.</th>
-        <th>Статус</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for p in products %}
-      <tr class="row-click" data-id="{{ p.id }}">
-        <td>
-          {% if p.image %}
-            <img src="{{ p.image.url }}" alt="" class="thumb-lg">
-          {% else %}
-            <div class="thumb-lg--placeholder">—</div>
-          {% endif %}
-        </td>
-        <td>{{ p.sku }}</td>
-        <td class="linklike">{{ p.name }}</td>
-        <td>{{ p.category.name }}</td>
-        <td>{{ p.price }}</td>
-        <td>{{ p.stock }}</td>
-        <td>{% if p.is_active %}<span class="badge">активен</span>{% else %}<span class="badge">скрыт</span>{% endif %}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7">Ничего не найдено</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-
-<!-- Modal -->
-<div id="modal" class="modal hidden">
-  <div class="modal__overlay"></div>
-  <div class="modal__card">
-    <div class="modal__header">
-      <h3 id="modalTitle">Товар</h3>
-      <button id="modalClose" class="btn">✕</button>
-    </div>
-    <form id="productForm" enctype="multipart/form-data">
-      {% csrf_token %}
-      <div class="grid2">
-        <p>
-          <label>Наименование</label>
-          <input type="text" name="name" required>
-        </p>
-        <p>
-          <label>Категория</label>
-          <select name="category" required></select>
-        </p>
-        <p>
-          <label>Цена</label>
-          <input type="number" name="price" step="0.01" required>
-        </p>
-        <p>
-          <label>Остаток</label>
-          <input type="number" name="stock" min="0" required>
-        </p>
-        <p>
-          <label>Активен</label>
-          <select name="is_active">
-            <option value="true">Да</option>
-            <option value="false">Нет</option>
-          </select>
-        </p>
-        <p>
-          <label>Фото</label>
-          <input type="file" name="image" accept="image/*">
-          <small class="muted">Если не менять — оставь пустым.</small>
-        </p>
-      </div>
-
-      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
-        <img id="previewImg" src="" alt="" style="width:110px;height:110px;object-fit:cover;border-radius:12px;display:none;">
-        <button class="btn btn-primary" type="submit">Сохранить</button>
-        <button class="btn" type="button" id="btnImageDelete">Удалить фото</button>
-        <button class="btn" type="button" id="modalCancel">Отмена</button>
-      </div>
-
-      <input type="hidden" name="__id" value="">
-    </form>
-    <div id="modalMsg" style="margin-top:8px;"></div>
-  </div>
-</div>
-
+{# Дополнительные стили (только для этой страницы) #}
+{% block extra_css %}
 <style>
-  .linklike{cursor:pointer;text-decoration:underline}
-  .row-click{cursor:pointer}
-  .modal.hidden{display:none}
-  .modal{position:fixed;inset:0;z-index:2000}
-  .modal__overlay{position:absolute;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(2px)}
-  .modal__card{position:relative;background:var(--glass-bg-strong);border:1px solid var(--glass-brd);border-radius:18px;max-width:720px;margin:8vh auto;padding:16px;box-shadow:var(--glass-shadow)}
-  .modal__header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media (max-width:700px){.grid2{grid-template-columns:1fr}}
-
-  .thumb-lg{ width:110px;height:110px;object-fit:cover;border-radius:12px; }
-  .thumb-lg--placeholder{
-    width:110px;height:110px;border:1px dashed var(--line);
-    border-radius:12px;display:flex;align-items:center;justify-content:center;color:#8d96aa;
+  .product-card {
+    transition: transform .08s ease-out, box-shadow .08s ease-out;
+    cursor: pointer;
   }
-
-  .cat-drop{ position:relative; }
-  .cat-drop__menu{
-    position:absolute; left:0; top:100%; margin-top:6px; min-width:260px; max-height:280px; overflow:auto;
-    background: rgba(23,27,38,.92);
-    -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%);
-    border:1px solid var(--glass-brd);
-    border-radius:12px; padding:8px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.5);
-    display:none;
+  .product-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
   }
-  .cat-drop__menu.show{ display:block; }
-  .cat-drop__item{
-    display:block; width:100%; text-align:left;
-    padding:9px 12px; border-radius:10px; border:1px solid transparent;
-    background:transparent; color:inherit; cursor:pointer;
+  .product-image-thumb {
+    height: 160px;
+    object-fit: cover;
   }
-  .cat-drop__item:hover{ background:rgba(255,255,255,.10); border-color:rgba(255,255,255,.35); }
 </style>
+{% endblock %}
 
+{% block content %}
+<div class="container">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Товары</h1>
+    <button class="btn btn-primary" id="btnAddProduct">
+      + Новый товар
+    </button>
+  </div>
+
+  <!-- Фильтры / поиск -->
+  <form method="get" class="row g-2 mb-4">
+    <div class="col-md-4">
+      <input
+        type="text"
+        name="q"
+        class="form-control"
+        placeholder="Поиск по названию или SKU"
+        value="{{ request.GET.q|default:'' }}"
+      >
+    </div>
+    <div class="col-md-3">
+      <select name="category" class="form-select">
+        <option value="">Все категории</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}"
+                  {% if request.GET.category|default:''|stringformat:"s" == cat.id|stringformat:"s" %}selected{% endif %}>
+            {{ cat.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-outline-secondary w-100" type="submit">Фильтр</button>
+    </div>
+  </form>
+
+  <!-- Сетка товаров -->
+  <div class="row g-3">
+    {% for product in products %}
+      <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+        <div class="card h-100 product-card"
+             role="button"
+             data-product-id="{{ product.id }}">
+
+          {# --- ФОТО ТОВАРА НА КАРТОЧКЕ --- #}
+          {% if product.image %}
+            <img src="{{ product.image.url }}"
+                 alt="{{ product.name }}"
+                 class="card-img-top product-image-thumb">
+          {% else %}
+            <div class="card-img-top bg-light d-flex align-items-center justify-content-center product-image-thumb">
+              <span class="text-muted small">Нет фото</span>
+            </div>
+          {% endif %}
+
+          <div class="card-body d-flex flex-column">
+            <h5 class="card-title mb-1">
+              {{ product.name }}
+            </h5>
+            <p class="text-muted small mb-2">
+              SKU: {{ product.sku }}
+            </p>
+
+            <p class="mb-1">
+              <span class="badge bg-light text-dark">
+                {{ product.category.name }}
+              </span>
+            </p>
+
+            <p class="mb-1">
+              <strong>Цена:</strong> {{ product.price }} ₽
+            </p>
+            <p class="mb-2">
+              <strong>Остаток:</strong>
+              {% if product.stock <= 0 %}
+                <span class="text-danger">Нет на складе</span>
+              {% elif product.stock < 5 %}
+                <span class="text-warning">{{ product.stock }} шт (мало)</span>
+              {% else %}
+                <span class="text-success">{{ product.stock }} шт</span>
+              {% endif %}
+            </p>
+
+            <span class="badge {% if product.is_active %}bg-success{% else %}bg-secondary{% endif %} mt-auto align-self-start">
+              {% if product.is_active %}Активен{% else %}Скрыт{% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="alert alert-info">
+          Товары не найдены. Попробуйте изменить фильтр или добавить новый товар.
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Модальное окно для создания/редактирования товара -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <form id="productForm" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title" id="productModalTitle">Товар</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="productId" name="id">
+
+          <div class="row g-3">
+            <!-- Текстовые поля -->
+            <div class="col-md-6">
+              <label class="form-label">Название</label>
+              <input type="text" name="name" id="productName" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">SKU</label>
+              <input type="text" name="sku" id="productSku" class="form-control">
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">Категория</label>
+              <select name="category" id="productCategory" class="form-select">
+                {% for cat in categories %}
+                  <option value="{{ cat.id }}">{{ cat.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">Цена</label>
+              <input type="number" step="0.01" name="price" id="productPrice" class="form-control" required>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">Остаток</label>
+              <input type="number" name="stock" id="productStock" class="form-control" required>
+            </div>
+
+            <div class="col-md-8">
+              <label class="form-label">Описание</label>
+              <textarea name="description" id="productDescription" rows="3" class="form-control"></textarea>
+            </div>
+
+            <!-- Блок с фото -->
+            <div class="col-md-4">
+              <label class="form-label">Фото товара</label>
+              <div class="mb-2">
+                <img id="productImagePreview"
+                     src=""
+                     alt="Фото товара"
+                     class="img-fluid border rounded"
+                     style="max-height: 180px; object-fit: cover; display: none;">
+              </div>
+              <div class="d-flex gap-2 mb-1">
+                <label class="btn btn-outline-secondary btn-sm mb-0">
+                  Выбрать файл
+                  <input type="file"
+                         name="image"
+                         id="productImage"
+                         accept="image/*"
+                         hidden>
+                </label>
+                <button type="button"
+                        class="btn btn-outline-danger btn-sm"
+                        id="btnDeleteImage"
+                        style="display: none;">
+                  Удалить фото
+                </button>
+              </div>
+              <div class="form-text">
+                JPG/PNG, до 5 МБ.
+              </div>
+            </div>
+
+            <div class="col-md-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="productActive" name="is_active" checked>
+                <label class="form-check-label" for="productActive">
+                  Активен
+                </label>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+            Отмена
+          </button>
+          <button type="submit" class="btn btn-primary">
+            Сохранить
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
 <script>
-const qs = (s, r=document)=>r.querySelector(s);
-const qsa = (s, r=document)=>[...r.querySelectorAll(s)];
-const modal = qs('#modal');
-const modalClose = qs('#modalClose');
-const modalCancel = qs('#modalCancel');
-const productForm = qs('#productForm');
-const modalMsg = qs('#modalMsg');
-const previewImg = qs('#previewImg');
-const btnImageDelete = qs('#btnImageDelete');
-let currentId = null;
-
-function openModal(){
-  modal.classList.remove('hidden');
-  // не запрещаем скролл, модалка фиксированная и центрируется
-}
-function closeModal(){
-  modal.classList.add('hidden');
-  modalMsg.textContent='';
-  productForm.reset();
-  previewImg.style.display='none';
-}
-
-modalClose.addEventListener('click', closeModal);
-modalCancel.addEventListener('click', closeModal);
-qs('.modal__overlay', modal).addEventListener('click', closeModal);
-
-qsa('tr.row-click').forEach(tr=>{
-  tr.addEventListener('click', async ()=>{
-    const id = tr.dataset.id;
-    currentId = id;
-    const res = await fetch(`/products/api/${id}/`);
-    if(!res.ok){ alert('Не удалось загрузить товар'); return; }
-    const data = await res.json();
-    const p = data.product;
-    qs('#modalTitle').textContent = `Товар #${p.id} — ${p.sku}`;
-    // категории
-    const catSel = productForm.category;
-    catSel.innerHTML = '';
-    data.product.categories.forEach(c=>{
-      const opt = document.createElement('option');
-      opt.value = c.id; opt.textContent = c.name;
-      if(c.id === p.category) opt.selected = true;
-      catSel.appendChild(opt);
-    });
-    productForm.name.value = p.name;
-    productForm.price.value = p.price;
-    productForm.stock.value = p.stock;
-    productForm.is_active.value = p.is_active ? 'true' : 'false';
-    productForm.__id.value = p.id;
-    if(p.image_url){
-      previewImg.src = p.image_url;
-      previewImg.style.display='block';
-      btnImageDelete.disabled = false;
-    } else {
-      previewImg.style.display='none';
-      btnImageDelete.disabled = true;
-    }
-    openModal();
-  });
-});
-
-// csrf cookie helper
+// Получение csrftoken из cookie
 function getCookie(name) {
-  const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-  return m ? m.pop() : '';
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
 }
+
 const csrftoken = getCookie('csrftoken');
 
-// сохранение товара
-productForm.addEventListener('submit', async (e)=>{
-  e.preventDefault();
-  if(!currentId) return;
-  const fd = new FormData(productForm);
-  fd.set('is_active', fd.get('is_active') === 'true' ? 'true' : 'false');
-  modalMsg.textContent = 'Сохраняю...';
-  const res = await fetch(`/products/api/${currentId}/update/`, {
-    method:'POST',
-    headers: { 'X-CSRFToken': csrftoken },
-    body: fd
-  });
-  const data = await res.json().catch(()=>({ok:false}));
-  if(res.ok && data.ok){
-    modalMsg.textContent = '✅ Сохранено';
+const productModalEl = document.getElementById('productModal');
+const productModal = new bootstrap.Modal(productModalEl);
 
-    // обновим превью + кнопку удаления
-    if (data.image_url){
-      previewImg.src = data.image_url;
-      previewImg.style.display='block';
-      btnImageDelete.disabled = false;
-    } else {
-      previewImg.style.display='none';
-      btnImageDelete.disabled = true;
-    }
+const productForm = document.getElementById('productForm');
+const productIdInput = document.getElementById('productId');
 
-    // Мягко обновить строку в таблице
-    const tr = document.querySelector(`tr.row-click[data-id="${currentId}"]`);
-    if(tr){
-      tr.children[2].textContent = productForm.name.value;
-      tr.children[3].textContent = productForm.category.options[productForm.category.selectedIndex].textContent;
-      tr.children[4].textContent = productForm.price.value;
-      tr.children[5].textContent = productForm.stock.value;
-      tr.children[6].innerHTML = (productForm.is_active.value === 'true') ? '<span class="badge">активен</span>' : '<span class="badge">скрыт</span>';
-      const imgCell = tr.children[0];
-      if (data.image_url) {
-        imgCell.innerHTML = `<img src="${data.image_url}" class="thumb-lg">`;
-      } else {
-        imgCell.innerHTML = `<div class="thumb-lg--placeholder">—</div>`;
-      }
-    }
+const productNameInput = document.getElementById('productName');
+const productSkuInput = document.getElementById('productSku');
+const productCategorySelect = document.getElementById('productCategory');
+const productPriceInput = document.getElementById('productPrice');
+const productStockInput = document.getElementById('productStock');
+const productDescriptionInput = document.getElementById('productDescription');
+const productActiveInput = document.getElementById('productActive');
 
-    setTimeout(closeModal, 700);
-  } else {
-    modalMsg.textContent = '❌ Ошибка';
-    console.log('errors', data);
-    alert('Проверь поля. Нужно право "change_product".');
+// Фото
+const productImageInput = document.getElementById('productImage');
+const productImagePreview = document.getElementById('productImagePreview');
+const btnDeleteImage = document.getElementById('btnDeleteImage');
+
+const productModalTitle = document.getElementById('productModalTitle');
+
+// --- ВСПОМОГАТЕЛЬНОЕ ---
+
+function resetImagePreview() {
+  productImagePreview.src = '';
+  productImagePreview.style.display = 'none';
+  btnDeleteImage.style.display = 'none';
+  if (productImageInput) {
+    productImageInput.value = '';
   }
+}
+
+// --- ОТКРЫТИЕ МОДАЛКИ ---
+
+// Новый товар
+document.getElementById('btnAddProduct').addEventListener('click', () => {
+  openCreateModal();
 });
 
-// Удаление фото
-if (btnImageDelete){
-  btnImageDelete.addEventListener('click', async ()=>{
-    if (!currentId) return;
-    if (!confirm('Удалить фото у этого товара?')) return;
+// Редактирование товара (клик по карточке)
+document.querySelectorAll('.product-card').forEach(card => {
+  card.addEventListener('click', () => {
+    const id = card.dataset.productId;
+    openEditModal(id);
+  });
+});
 
-    const res = await fetch(`/products/api/${currentId}/image/delete/`, {
-      method: 'POST',
-      headers: { 'X-CSRFToken': csrftoken }
-    });
-    const data = await res.json().catch(()=>({ok:false}));
-    if (res.ok && data.ok){
-      // превью прячем
-      previewImg.style.display='none';
-      previewImg.removeAttribute('src');
-      btnImageDelete.disabled = true;
+function openCreateModal() {
+  productForm.reset();
+  productIdInput.value = '';
+  productActiveInput.checked = true;
+  resetImagePreview();
+  productModalTitle.textContent = 'Новый товар';
+  productModal.show();
+}
 
-      // обновим строку таблицы
-      const tr = document.querySelector(`tr.row-click[data-id="${currentId}"]`);
-      if (tr) {
-        const imgCell = tr.children[0];
-        imgCell.innerHTML = `<div class="thumb-lg--placeholder">—</div>`;
+function openEditModal(cardId) {
+  if (!cardId) {
+    alert('Не удалось определить ID товара.');
+    return;
+  }
+
+  fetch(`/products/api/${cardId}/`)
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('API вернул ошибку при загрузке товара');
       }
-      alert('Фото удалено');
-    } else {
-      alert('Не удалось удалить фото');
-      console.log('image_delete_error', data);
+      return response.json();
+    })
+    .then(data => {
+      console.log('product detail:', data);
+
+      const prodId = data.id || data.pk;
+      if (!prodId) {
+        alert('API не вернул id/pk товара. Проверь реализацию product_detail_api.');
+        return;
+      }
+
+      productIdInput.value = prodId;
+
+      productNameInput.value = data.name ?? '';
+      productSkuInput.value = data.sku ?? '';
+
+      if (data.category_id) {
+        productCategorySelect.value = data.category_id;
+      }
+
+      productPriceInput.value = data.price ?? '';
+      productStockInput.value = data.stock ?? '';
+      productDescriptionInput.value = data.description ?? '';
+      productActiveInput.checked = (data.is_active !== false);
+
+      const imageUrl = data.image_url || data.image || '';
+      if (imageUrl) {
+        productImagePreview.src = imageUrl;
+        productImagePreview.style.display = 'block';
+        btnDeleteImage.style.display = 'inline-block';
+      } else {
+        resetImagePreview();
+      }
+
+      productModalTitle.textContent = 'Редактирование товара';
+      productModal.show();
+    })
+    .catch(err => {
+      console.error(err);
+      alert('Не удалось загрузить данные товара.');
+    });
+}
+
+// --- РАБОТА С ФОТО ---
+
+if (productImageInput) {
+  productImageInput.addEventListener('change', function() {
+    const file = this.files && this.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      productImagePreview.src = e.target.result;
+      productImagePreview.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+if (btnDeleteImage) {
+  btnDeleteImage.addEventListener('click', function() {
+    const id = productIdInput.value;
+    if (!id || id === 'undefined') {
+      alert('Сначала откройте существующий товар.');
+      return;
     }
+
+    if (!confirm('Удалить фото товара?')) {
+      return;
+    }
+
+    fetch(`/products/api/${id}/image/delete/`, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': csrftoken
+      }
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('Ошибка при удалении фото');
+      }
+      resetImagePreview();
+    })
+    .catch(err => {
+      console.error(err);
+      alert('Не удалось удалить фото.');
+    });
   });
 }
 
-// Автоподсказки поиска + меню категорий
-const qInput = document.getElementById('id_q');
-const datalistId = 'product_suggestions';
-if(qInput){
-  qInput.setAttribute('list', datalistId);
-  let t = null;
-  qInput.addEventListener('input', ()=>{
-    clearTimeout(t);
-    const val = qInput.value.trim();
-    if(!val){ return; }
-    t = setTimeout(async ()=>{
-      const res = await fetch(`/products/autocomplete/?q=${encodeURIComponent(val)}`);
-      if(!res.ok) return;
-      const {results} = await res.json();
-      const dl = document.getElementById(datalistId) || (()=>{ const el=document.createElement('datalist'); el.id=datalistId; qInput.parentNode.appendChild(el); return el;})();
-      dl.innerHTML = results.map(r=>`<option value="${r.label}">`).join('');
-    }, 200);
-  });
+// --- СОХРАНЕНИЕ (CREATE / UPDATE) ---
 
-  const catMenu = document.getElementById('catMenu');
-  qInput.addEventListener('focus', ()=> { catMenu?.classList.add('show'); });
-  qInput.addEventListener('blur', ()=> { setTimeout(()=>catMenu?.classList.remove('show'), 150); });
+productForm.addEventListener('submit', function(e) {
+  e.preventDefault();
 
-  catMenu?.addEventListener('click', (e)=>{
-    const btn = e.target.closest('.cat-drop__item');
-    if (!btn) return;
-    const val = btn.dataset.value || '';
-    qInput.value = val;
-    qInput.form?.submit();
+  const id = productIdInput.value;
+  const formData = new FormData(productForm);
+
+  if (!productActiveInput.checked) {
+    formData.set('is_active', 'off');
+  }
+
+  let url;
+  if (id && id !== 'undefined') {
+    url = `/products/api/${id}/update/`;
+  } else {
+    url = `/products/api/create/`;
+  }
+
+  fetch(url, {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': csrftoken
+    },
+    body: formData
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Ошибка при сохранении товара');
+    }
+    return response.json();
+  })
+  .then(data => {
+    window.location.reload();
+  })
+  .catch(err => {
+    console.error(err);
+    alert('Ошибка при сохранении товара.');
   });
-}
+});
 </script>
 {% endblock %}

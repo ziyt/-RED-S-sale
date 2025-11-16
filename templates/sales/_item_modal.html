@@ -1,0 +1,49 @@
+{% load static %}
+
+<!-- Кнопка открытия (можешь поставить где нужно на странице) -->
+<button class="btn btn-primary" data-open-sale-item>+ Добавить позицию</button>
+
+<!-- ===== Модалка добавления позиции ===== -->
+<div class="modal hidden" id="sale-item-modal" aria-hidden="true">
+  <div class="modal__overlay" data-close></div>
+
+  <div class="modal__card">
+    <div class="modal__header">
+      <h3 style="margin:0">Добавить товар в чек</h3>
+      <button class="btn" type="button" data-close>✕</button>
+    </div>
+
+    <!-- Важно: name='sales:add_item' должен существовать в urls -->
+    <form id="sale-item-form" method="post" action="{% url 'sales:add_item' %}">
+      {% csrf_token %}
+
+      <div class="grid2">
+        <div>
+          <label>Товар (ID или SKU)</label>
+          <input type="text" name="product_id" required>
+        </div>
+        <div>
+          <label>Кол-во</label>
+          <input type="number" name="qty" min="1" value="1" required>
+        </div>
+
+        <div>
+          <label>Цена</label>
+          <input type="number" name="price" step="0.01" placeholder="необязательно">
+        </div>
+        <div>
+          <label>Скидка, %</label>
+          <input type="number" name="discount" min="0" max="100" value="0">
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px;">
+        <button class="btn" type="button" data-close>Отмена</button>
+        <button class="btn btn-primary" type="submit">Добавить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Подключаем JS модалки -->
+<script src="{% static 'js/sales/item-modal.js' %}"></script>

@@ -1,161 +1,192 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Отчёт за день{% endblock %}
+
 {% block content %}
-<h1>Ежедневный отчёт — {{ date|date:"d.m.Y" }}</h1>
+<div class="container">
 
-<div class="card glass" style="margin-bottom:16px;">
-  <p style="margin:0 0 8px 0">
-    <strong>Всего продаж:</strong> {{ sales.count }}<br>
-    <strong>Сумма:</strong> {{ total }} ₽
-  </p>
-
-  <h4 style="margin:12px 0 6px">По способам оплаты:</h4>
-  <ul style="margin:0; padding-left:18px">
-    {% for row in by_pm %}
-      <li>{{ row.payment_method|default:"—" }} — <b>{{ row.sum }} ₽</b></li>
-    {% empty %}
-      <li>Нет данных</li>
-    {% endfor %}
-  </ul>
-</div>
-
-<div class="card glass">
-  <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;">
-    <div style="display:flex;gap:12px;align-items:center;">
-      <label style="display:flex;gap:8px;align-items:center;">
-        <input type="checkbox" id="checkAll">
-        <span>Выбрать все</span>
-      </label>
-      <span id="selCount" style="opacity:.7;">0 выбрано</span>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="h4 mb-1">Отчёт за день</h1>
+      <div class="text-muted small">Дата: {{ date }}</div>
     </div>
 
-    <!-- Кнопка всегда видна; если прав нет — неактивна, подсказываем почему -->
-    <button id="deleteSelected"
-            class="btn"
-            data-has-perm="{% if perms.sales.delete_sale %}1{% else %}0{% endif %}"
-            title="{% if perms.sales.delete_sale %}Удалить выбранные продажи{% else %}Нет права на удаление (sales.delete_sale){% endif %}">
-      🗑️ Удалить выбранные
-    </button>
+    <div class="text-end small">
+      <div class="mb-1">
+        <span class="me-3">Всего чеков: {{ sales|length }}</span>
+        <span class="me-3">Продано позиций: {{ total_quantity }}</span>
+        <span class="me-3">Выручка (с НДС): {{ total_revenue }} ₽</span>
+      </div>
+      <div>
+        <span class="me-3">НДС 20%: {{ total_vat }} ₽</span>
+        <span>Чистая прибыль: {{ total_profit }} ₽</span>
+      </div>
+
+      <!-- Кнопка включения режима удаления чеков -->
+      <button type="button"
+              id="toggleDeleteMode"
+              class="btn btn-outline-secondary btn-sm">
+        Удалить чеки
+      </button>
+    </div>
   </div>
 
-  <table id="salesTable">
-    <thead>
-      <tr>
-        <th style="width:1%;"></th>
-        <th>Время</th>
-        <th>Продавец</th>
-        <th>Клиент</th>
-        <th>Товары</th>
-        <th>Сумма, ₽</th>
-        <th>Оплата</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for sale in sales %}
-      <tr data-id="{{ sale.id }}">
-        <td><input type="checkbox" class="row-check" value="{{ sale.id }}"></td>
-        <td>{{ sale.created_at|date:"H:i:s" }}</td>
-        <td>
-          {% if sale.cashier %}
-            {{ sale.cashier.get_full_name|default:sale.cashier.username }}
-          {% else %}—{% endif %}
-        </td>
-        <td>{{ sale.customer.name|default:"—" }}</td>
-        <td>
-          <ul style="margin:0;padding-left:16px;">
-            {% for item in sale.items.all %}
-              <li>{{ item.product.name }} — {{ item.quantity }} × {{ item.price }} ₽</li>
-            {% endfor %}
-          </ul>
-        </td>
-        <td><b>{{ sale.total }}</b></td>
-        <td>{{ sale.payment_method|default:"—" }}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7" style="text-align:center;">Продаж за сегодня нет</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} py-2 small mb-2">
+        {{ message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  {% if not sales %}
+    <div class="alert alert-light border">
+      За этот день чеков ещё нет.
+    </div>
+  {% else %}
+  <form method="post" id="deleteForm">
+    {% csrf_token %}
+
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 40px;"
+                class="text-center delete-col d-none">
+              <!-- чекбокс "выбрать все" -->
+              <input type="checkbox"
+                     id="selectAll"
+                     class="form-check-input">
+            </th>
+            <th style="width: 80px;">Чек №</th>
+            <!-- колонку ВРЕМЯ убрали -->
+            <th>Клиент</th>
+            <th>Контакты</th>
+            <th style="width: 150px;">Сумма, ₽</th>
+            <th>Позиции</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sale in sales %}
+          <tr>
+            <td class="text-center delete-col d-none">
+              <input type="checkbox"
+                     name="sale_ids"
+                     value="{{ sale.id }}"
+                     class="form-check-input sale-checkbox">
+            </td>
+            <td>{{ sale.id }}</td>
+            <!-- ячейку с временем убрали -->
+            <td>
+              {% if sale.customer_name %}
+                {{ sale.customer_name }}
+              {% else %}
+                <span class="text-muted">Без имени</span>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if sale.customer_phone %}
+                <div>{{ sale.customer_phone }}</div>
+              {% endif %}
+              {% if sale.customer_email %}
+                <div>{{ sale.customer_email }}</div>
+              {% endif %}
+            </td>
+
+            <!-- Сумма чека + НДС + прибыль -->
+            <td class="fw-semibold">
+              {{ sale.total }} ₽
+              <div class="small text-muted">
+                в т.ч. НДС 20%: {{ sale.vat_amount }} ₽<br>
+                прибыль: {{ sale.profit }} ₽
+              </div>
+            </td>
+
+            <td class="small">
+              {% for item in sale.items.all %}
+                <div class="d-flex justify-content-between">
+                  <span>
+                    {{ item.product.name }}
+                    <span class="text-muted">× {{ item.quantity }}</span>
+                  </span>
+                  <span>{{ item.line_total }} ₽</span>
+                </div>
+              {% empty %}
+                <span class="text-muted">Нет позиций</span>
+              {% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Панель с действиями удаления (появляется в режиме удаления) -->
+    <div class="mt-2 delete-actions d-none">
+      <button type="submit" class="btn btn-outline-danger btn-sm">
+        Удалить выбранные
+      </button>
+      <button type="button"
+              id="cancelDelete"
+              class="btn btn-link btn-sm text-decoration-none">
+        Отмена
+      </button>
+    </div>
+  </form>
+  {% endif %}
 </div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
-/* ===== Массовое удаление продаж ===== */
-const qs = (s, r=document)=>r.querySelector(s);
-const qsa = (s, r=document)=>[...r.querySelectorAll(s)];
+  (function() {
+    const toggleBtn = document.getElementById('toggleDeleteMode');
+    if (!toggleBtn) return;
 
-function getCookie(name) {
-  const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-  return m ? m.pop() : '';
-}
-const csrftoken = getCookie('csrftoken');
+    const deleteCols = document.querySelectorAll('.delete-col');
+    const deleteActions = document.querySelector('.delete-actions');
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.sale-checkbox');
+    const cancelBtn = document.getElementById('cancelDelete');
 
-const table = qs('#salesTable');
-const checkAll = qs('#checkAll');
-const deleteBtn = qs('#deleteSelected');
-const selCount = qs('#selCount');
+    let deleteMode = false;
 
-function selectedIds(){
-  return qsa('.row-check:checked', table).map(i=>i.value);
-}
-function updateUI(){
-  const count = selectedIds().length;
-  selCount.textContent = count + ' выбрано';
-  const hasPerm = deleteBtn.dataset.hasPerm === '1';
-  deleteBtn.disabled = !hasPerm || count === 0;
-  deleteBtn.style.opacity = deleteBtn.disabled ? .55 : 1;
-  deleteBtn.style.cursor = deleteBtn.disabled ? 'not-allowed' : 'pointer';
-}
-
-checkAll?.addEventListener('change', e=>{
-  const on = e.target.checked;
-  qsa('.row-check', table).forEach(ch=>{ ch.checked = on; });
-  updateUI();
-});
-
-table?.addEventListener('change', (e)=>{
-  if(e.target.classList.contains('row-check')){
-    if(!e.target.checked) checkAll.checked = false;
-    updateUI();
-  }
-});
-
-deleteBtn?.addEventListener('click', async ()=>{
-  const hasPerm = deleteBtn.dataset.hasPerm === '1';
-  if(!hasPerm){
-    alert('Нет права на удаление продаж (sales.delete_sale). Обратитесь к администратору.');
-    return;
-  }
-  const ids = selectedIds();
-  if(!ids.length) return;
-
-  if(!confirm(`Удалить выбранные продажи (${ids.length} шт.)? Это действие нельзя отменить.`)) return;
-
-  try{
-    const url = "{% url 'reports:sale_delete_bulk' %}";
-    const res = await fetch(url, {
-      method:'POST',
-      headers: { 'X-CSRFToken': csrftoken, 'Content-Type':'application/json' },
-      body: JSON.stringify({ ids })
-    });
-    const data = await res.json().catch(()=>({ok:false}));
-
-    if(res.ok && data.ok){
-      // убрать удалённые строки из таблицы
-      ids.forEach(id=>{
-        const tr = table.querySelector(`tr[data-id="${id}"]`);
-        if(tr) tr.remove();
+    function setDeleteMode(on) {
+      deleteMode = on;
+      deleteCols.forEach(col => {
+        col.classList.toggle('d-none', !on);
       });
-      checkAll.checked = false;
-      updateUI();
-    }else{
-      alert('❌ Не удалось удалить: ' + (data.error || res.status));
+      if (deleteActions) {
+        deleteActions.classList.toggle('d-none', !on);
+      }
+      // Сброс выделений при выключении режима
+      if (!on && selectAll) {
+        selectAll.checked = false;
+      }
+      checkboxes.forEach(cb => cb.checked = false);
     }
-  }catch(err){
-    alert('❌ Ошибка сети');
-    console.error(err);
-  }
-});
 
-// начальная инициализация
-updateUI();
+    // Включение/выключение режима удаления
+    toggleBtn.addEventListener('click', function() {
+      setDeleteMode(!deleteMode);
+    });
+
+    // Кнопка "Отмена"
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function() {
+        setDeleteMode(false);
+      });
+    }
+
+    // "Выбрать все"
+    if (selectAll) {
+      selectAll.addEventListener('change', function() {
+        checkboxes.forEach(cb => {
+          cb.checked = selectAll.checked;
+        });
+      });
+    }
+  })();
 </script>
 {% endblock %}

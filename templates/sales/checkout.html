@@ -1,20 +1,130 @@
-{% extends 'base.html' %}{% block content %}
-<h1>Оформление продажи</h1>
-<div class="card"><form method="post">{% csrf_token %}
-<input type="hidden" name="sale_id" value="{{ sale.id }}"/>
-<fieldset><legend>Шапка</legend>{{ form.as_p }}</fieldset>
-<fieldset><legend>Позиции</legend>{{ formset.management_form }}
-<table><thead><tr><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th></th></tr></thead><tbody>
-{% for f in formset.forms %}<tr><td>{{ f.product }}</td><td>{{ f.qty }}</td><td>{{ f.price }}</td><td>{{ f.subtotal }}</td><td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
-</tbody></table>
-<p><a class="btn" href="#" onclick="addForm();return false;">+ Добавить строку</a></p></fieldset>
-<button class="btn btn-primary" type="submit">Пробить чек</button>
-</form></div>
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2 class="mb-3">Продажа</h2>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="row">
+      <!-- Левая колонка: данные покупателя -->
+      <div class="col-md-4">
+        <div class="card mb-3">
+          <div class="card-header">
+            Данные покупателя
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label">Имя покупателя</label>
+              <input type="text" name="customer_name" class="form-control">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Телефон</label>
+              <input type="text" name="customer_phone" class="form-control">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">E-mail</label>
+              <input type="email" name="customer_email" class="form-control">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Правая колонка: товары в чеке -->
+      <div class="col-md-8">
+        <div class="card mb-3">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Товары в чеке</span>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addItemRow()">
+              + Добавить товар
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table mb-0 align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 55%;">Товар</th>
+                    <th style="width: 20%;">Кол-во</th>
+                    <th style="width: 20%;">Действие</th>
+                  </tr>
+                </thead>
+                <tbody id="items-body">
+                  <!-- ОДНА базовая строка — будет клонироваться JS-ом -->
+                  <tr class="item-row">
+                    <td>
+                      <select name="product_id" class="form-select">
+                        <option value="">-- выберите товар --</option>
+                        {% for p in products %}
+                          <option value="{{ p.id }}">{{ p.name }} ({{ p.price }} ₽)</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" name="quantity" class="form-control" value="1" min="1">
+                    </td>
+                    <td>
+                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeItemRow(this)">
+                        Удалить
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Кнопка пробития чека -->
+        <div class="d-flex justify-content-end">
+          <button type="submit" class="btn btn-success">
+            Пробить чек
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
 <script>
-function addForm(){const totalForms=document.getElementById('id_items-TOTAL_FORMS');const idx=parseInt(totalForms.value,10);
-const tbody=document.querySelector('table tbody');const first=tbody.querySelector('tr');const row=first.cloneNode(true);
-row.querySelectorAll('input,select').forEach(el=>{if(el.name){el.name=el.name.replace(/items-\d+-/,'items-'+idx+'-');}
-if(el.id){el.id=el.id.replace(/id_items-\d+-/,'id_items-'+idx+'-');} if(el.tagName==='INPUT'){el.value='';} if(el.tagName==='SELECT'){el.selectedIndex=0;}});
-tbody.appendChild(row); totalForms.value=idx+1;}
+  function addItemRow() {
+    const tbody = document.getElementById('items-body');
+    const firstRow = tbody.querySelector('.item-row');
+    const newRow = firstRow.cloneNode(true);
+
+    // Сбрасываем значения в новой строке
+    const select = newRow.querySelector('select[name="product_id"]');
+    const qtyInput = newRow.querySelector('input[name="quantity"]');
+
+    if (select) {
+      select.selectedIndex = 0;
+    }
+    if (qtyInput) {
+      qtyInput.value = 1;
+    }
+
+    tbody.appendChild(newRow);
+  }
+
+  function removeItemRow(button) {
+    const tbody = document.getElementById('items-body');
+    const rows = tbody.querySelectorAll('.item-row');
+
+    // Не даём удалить последнюю строку, чтобы всегда что-то осталось
+    if (rows.length === 1) {
+      // можно просто очистить значения
+      const select = rows[0].querySelector('select[name="product_id"]');
+      const qtyInput = rows[0].querySelector('input[name="quantity"]');
+      if (select) select.selectedIndex = 0;
+      if (qtyInput) qtyInput.value = 1;
+      return;
+    }
+
+    const tr = button.closest('tr');
+    if (tr) {
+      tr.remove();
+    }
+  }
 </script>
 {% endblock %}

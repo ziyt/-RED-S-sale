@@ -16,4 +16,4 @@ class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
         # добавь/убери поля под свою модель, но image обязательно оставить
-        fields = ['sku', 'name', 'category', 'price', 'stock', 'is_active', 'image']
+        fields = ['sku', 'name', 'category', 'price', 'stock', 'is_active', 'image', 'size_run', 'brand' ]
